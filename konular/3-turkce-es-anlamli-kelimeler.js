@@ -1,38 +1,10 @@
-// ════════════════════════════════════════════════════════════════
-// OYUN AYARLARI
-// ════════════════════════════════════════════════════════════════
-window.OYUN_AYARLARI = {
-  baslik: "Kim Bilgili Olmak İster?",
-  altBaslik: "Konularını seç ve yarışmayı başlat",
-  varsayilanSure: 30,          // Saniye (0 yazarsan süresiz çalışır)
-  varsayilanTakimSayisi: 2,    // 0 (Takımsız), 2, 3 veya 4
-  takimAdlari: ["1. Takım", "2. Takım", "3. Takım", "4. Takım"],
-  jokerHakki: 1,               // Takım başına %50 joker hakkı
-  yanlistaTekHak: false,       // false: tekrar deneme hakkı verir
-  ozelGorselKullan: true,
-  ozelSesKullan: true,
-  gorseller: {
-    kapak: "./assets/images/kapak.png",
-    arkaPlan: "./assets/images/arka-plan.png",
-    kupa: "./assets/images/kupa.png"
-  },
-  sesler: {
-    baslangic: "./assets/audio/baslangic.mp3",
-    tiklama: "./assets/audio/tiklama.mp3",
-    sure: "./assets/audio/sure.mp3",
-    dogru: "./assets/audio/dogru.mp3",
-    yanlis: "./assets/audio/yanlis.mp3",
-    sureBitti: "./assets/audio/sure-bitti.mp3",
-    kazanma: "./assets/audio/kazanma.mp3"
-  }
-};
 
 // ════════════════════════════════════════════════════════════════
 // ÇOK KONULU SORU HAVUZU
 // dogru: 0 = A, 1 = B, 2 = C, 3 = D
 // ════════════════════════════════════════════════════════════════
 window.OYUN_KONULARI = {
-  "es-anlamli-kelimeler": {
+  "3-turkce-es-anlamli-kelimeler": {
     ad: "Eş Anlamlı Kelimeler",
     sorular: [
       {
