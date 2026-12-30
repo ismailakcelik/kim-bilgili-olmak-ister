@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <script src="./ayarlar.js?v=1"></script>
+  <script src="./ayarlar.js?v=2"></script>
   <style>
     :root {
       --navy: #103142;
@@ -216,11 +216,14 @@
     .warn-banner {
       font-size: 12.5px;
       color: #ffd166;
-      background: rgba(0,0,0,0.38);
-      padding: 7px 14px;
-      border-radius: 9px;
+      background: rgba(9, 29, 40, 0.78);
+      border: 1px solid rgba(255, 209, 102, 0.45);
+      padding: 8px 14px;
+      border-radius: 10px;
       display: none;
-      max-width: 760px;
+      max-width: 780px;
+      text-align: center;
+      line-height: 1.35;
     }
 
     .topic-panel {
@@ -257,23 +260,9 @@
     }
     .mini-link:hover { background: rgba(255,255,255,0.26); }
 
-    .filter-bars {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .filter-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .filter-label {
-      font-size: 11.5px;
-      font-weight: 700;
-      color: rgba(255,255,255,0.72);
-      min-width: 46px;
-    }
+    .filter-bars { display: flex; flex-direction: column; gap: 6px; }
+    .filter-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .filter-label { font-size: 11.5px; font-weight: 700; color: rgba(255,255,255,0.72); min-width: 46px; }
     .filter-chip {
       font-family: inherit;
       font-size: 12px;
@@ -342,7 +331,7 @@
       align-items: center;
       gap: clamp(8px, 1.4vh, 13px);
       width: 100%;
-      max-width: 580px;
+      max-width: 680px;
       margin-bottom: auto;
     }
     .team-picker {
@@ -642,7 +631,6 @@
 
       <h1 class="start-title" id="start-title">Kim Bilgili Olmak İster?</h1>
       <p class="start-subtitle" id="start-subtitle">Sınıf, ders ve konu seçerek yarışmayı başlat</p>
-      <div class="warn-banner" id="warn-banner"></div>
     </div>
 
     <div class="topic-panel">
@@ -668,6 +656,7 @@
         <button class="team-chip" data-teams="4">4 Takım</button>
       </div>
       <button class="btn btn-primary btn-start" id="btn-start-game" onclick="oyunuBaslat()">Oyunu Başlat ▶</button>
+      <div class="warn-banner" id="warn-banner"></div>
     </div>
   </section>
 
@@ -686,6 +675,7 @@
         <button class="btn icon-btn" onclick="toggleFullscreen()" title="Tam Ekran">⛶</button>
       </div>
     </header>
+    <div class="warn-banner" id="board-warn" style="margin:0 auto;max-width:1440px;width:100%;"></div>
     <div class="board-area" id="board-area"></div>
     <div class="scoreboard" id="scoreboard"></div>
   </section>
@@ -774,7 +764,7 @@
     window.OYUN_KONULARI = window.OYUN_KONULARI || {};
 
     const VARSAYILAN_AYARLAR = {
-      surum: "1",
+      surum: "2",
       baslik: "Kim Bilgili Olmak İster?",
       altBaslik: "Sınıf, ders ve konu seçerek yarışmayı başlat",
       varsayilanSure: 30,
@@ -796,7 +786,8 @@
     let aktifSinif = "Tümü";
     let aktifDers = "Tümü";
     let aktifKategoriler = [];
-    const yuklenenDosyalar = new Map();
+    const konuHavuzu = {};
+    const yuklenenDosyaYollari = new Set();
 
     let sureLimiti = Number(AYARLAR.varsayilanSure) || 0;
     let takimSayisi = Number(AYARLAR.varsayilanTakimSayisi) || 0;
@@ -813,17 +804,46 @@
     let timerId = null;
     let timerPaused = false;
 
-    function uyariGoster(msg) {
-      const el = document.getElementById("warn-banner");
+    function uyariGoster(msg, targetId = "warn-banner") {
+      const el = document.getElementById(targetId);
+      if (!el) return;
       if (!msg) { el.style.display = "none"; el.textContent = ""; return; }
       el.textContent = msg;
-      el.style.display = "inline-block";
+      el.style.display = "block";
     }
 
-    // ── liste.js ve Konu Dosyalarını Dinamik Yükleme ──
+    // ── liste.js ve Konu Dosyalarını Güvenli / Sıralı Yükleme ──
+    function konuVerisiBul(obj, item, tekilKabul) {
+      if (!obj || typeof obj !== "object") return null;
+      if (obj[item.kod] && Array.isArray(obj[item.kod].sorular) && obj[item.kod].sorular.length > 0) {
+        return obj[item.kod];
+      }
+
+      const gecerliAnahtarlar = Object.keys(obj).filter(k =>
+        obj[k] && Array.isArray(obj[k].sorular) && obj[k].sorular.length > 0
+      );
+      if (gecerliAnahtarlar.length === 0) return null;
+
+      if (tekilKabul && gecerliAnahtarlar.length === 1) {
+        return obj[gecerliAnahtarlar[0]];
+      }
+
+      const hedefKod = String(item.kod || "").toLowerCase();
+      const hedefAd = String(item.ad || "").trim().toLowerCase();
+      const eslesen = gecerliAnahtarlar.find(k => {
+        const kk = k.toLowerCase();
+        const vad = String(obj[k].ad || "").trim().toLowerCase();
+        return (
+          (hedefAd && vad === hedefAd) ||
+          (kk && (hedefKod.endsWith(kk) || kk.endsWith(hedefKod)))
+        );
+      });
+      return eslesen ? obj[eslesen] : null;
+    }
+
     function listeYukle() {
       const s = document.createElement("script");
-      s.src = `./konular/liste.js?v=${encodeURIComponent(AYARLAR.surum || "1")}`;
+      s.src = `./konular/liste.js?v=${encodeURIComponent(AYARLAR.surum || "2")}`;
       s.onload = () => {
         if (Array.isArray(window.KONU_LISTESI) && window.KONU_LISTESI.length) {
           konuListesi = window.KONU_LISTESI;
@@ -835,36 +855,61 @@
         }
       };
       s.onerror = () => {
-        uyariGoster("⚠️ konular/liste.js bulunamadı veya yazım hatası var. (DevTools → Console ile kontrol edebilirsin.)");
+        uyariGoster("⚠️ konular/liste.js bulunamadı veya yüklenemedi. (DevTools → Console ile kontrol edebilirsin.)");
         konuSecimEkraniniCiz();
       };
       document.head.appendChild(s);
     }
 
     function konuDosyasiYukle(item) {
-      if (window.OYUN_KONULARI[item.kod]) return Promise.resolve({ ok: true, item });
-      if (yuklenenDosyalar.has(item.kod)) return yuklenenDosyalar.get(item.kod);
+      if (konuHavuzu[item.kod]) return Promise.resolve({ ok: true, item });
 
-      const p = new Promise(resolve => {
+      const mevcutEslesme = konuVerisiBul(window.OYUN_KONULARI, item, false);
+      if (mevcutEslesme) {
+        konuHavuzu[item.kod] = Object.assign({ ad: item.ad }, mevcutEslesme);
+        return Promise.resolve({ ok: true, item });
+      }
+
+      const sep = item.dosya.includes("?") ? "&" : "?";
+      const scriptUrl = `${item.dosya}${sep}v=${encodeURIComponent(AYARLAR.surum || "2")}`;
+
+      if (yuklenenDosyaYollari.has(scriptUrl)) {
+        return Promise.resolve({ ok: false, item, sebep: `konu kodu uyuşmuyor (${item.dosya})` });
+      }
+
+      return new Promise(resolve => {
+        const oncekiObj = Object.assign({}, window.OYUN_KONULARI || {});
+        window.OYUN_KONULARI = {};
+
         const s = document.createElement("script");
-        const sep = item.dosya.includes("?") ? "&" : "?";
-        s.src = `${item.dosya}${sep}v=${encodeURIComponent(AYARLAR.surum || "1")}`;
+        s.src = scriptUrl;
         s.onload = () => {
-          if (window.OYUN_KONULARI[item.kod]) {
+          const gelenObj = (window.OYUN_KONULARI && typeof window.OYUN_KONULARI === "object")
+            ? window.OYUN_KONULARI
+            : {};
+          if (Object.keys(gelenObj).length > 0) yuklenenDosyaYollari.add(scriptUrl);
+
+          // Dosya window.OYUN_KONULARI = {...} yazarak öncekileri ezse bile koru
+          window.OYUN_KONULARI = Object.assign({}, oncekiObj, gelenObj);
+
+          const veri = konuVerisiBul(gelenObj, item, true);
+          if (veri) {
+            konuHavuzu[item.kod] = Object.assign({ ad: item.ad }, veri);
+            window.OYUN_KONULARI[item.kod] = konuHavuzu[item.kod];
             resolve({ ok: true, item });
           } else {
-            yuklenenDosyalar.delete(item.kod);
-            resolve({ ok: false, item, sebep: "konu kodu uyuşmuyor" });
+            const sebep = Object.keys(gelenObj).length === 0
+              ? `dosyada yazım hatası olabilir veya içerik boş (${item.dosya})`
+              : `konu kodu uyuşmuyor (${item.dosya})`;
+            resolve({ ok: false, item, sebep });
           }
         };
         s.onerror = () => {
-          yuklenenDosyalar.delete(item.kod);
-          resolve({ ok: false, item, sebep: "dosya yüklenemedi" });
+          window.OYUN_KONULARI = oncekiObj;
+          resolve({ ok: false, item, sebep: `dosya bulunamadı (${item.dosya})` });
         };
         document.head.appendChild(s);
       });
-      yuklenenDosyalar.set(item.kod, p);
-      return p;
     }
 
     function ilkKonulariAyarla() {
@@ -919,8 +964,7 @@
         subjectRow.appendChild(b);
       });
 
-      const filterBar = document.getElementById("filter-bars");
-      filterBar.style.display = konuListesi.length ? "flex" : "none";
+      document.getElementById("filter-bars").style.display = konuListesi.length ? "flex" : "none";
 
       grid.innerHTML = "";
       const gorunen = filtrelenmisKonular();
@@ -995,6 +1039,7 @@
 
     function konuEkraninaDon() {
       timerDurdur(true);
+      sesDurdur("baslangic", true);
       aktifSoru = null;
       konuSecimEkraniniCiz();
       showScreen("start-screen");
@@ -1011,8 +1056,8 @@
         if (!src) return;
         const a = new Audio();
         a.preload = "auto";
+        a.loop = false; // Soru müziği dahil tüm sesler yalnızca 1 kez çalar
         a.src = src;
-        if (key === "sure") a.loop = true;
         a.addEventListener("canplaythrough", () => { ozelSesDurum[key] = "ok"; }, { once: true });
         a.addEventListener("error", () => { ozelSesDurum[key] = "fail"; }, { once: true });
         ozelSesler[key] = a;
@@ -1069,13 +1114,23 @@
       }
     }
 
+    function sesDurdur(key, sifirla = true) {
+      const a = ozelSesler[key];
+      if (!a) return;
+      a.pause();
+      if (sifirla) a.currentTime = 0;
+    }
+
     function sesCal(key) {
       if (sessiz) return;
       unlockAudio();
       const audio = ozelSesler[key];
       if (audio && ozelSesDurum[key] !== "fail") {
         audio.currentTime = 0;
-        audio.play().catch(() => yedekSesCal(key));
+        audio.play().catch(err => {
+          if (err && err.name === "AbortError") return;
+          yedekSesCal(key);
+        });
       } else {
         yedekSesCal(key);
       }
@@ -1085,16 +1140,14 @@
       if (sessiz) return;
       const a = ozelSesler.sure;
       if (a && ozelSesDurum.sure !== "fail") {
+        a.loop = false;
         a.currentTime = 0;
         a.play().catch(() => {});
       }
     }
 
     function sureSesiDurdur(sifirla = true) {
-      const a = ozelSesler.sure;
-      if (!a) return;
-      a.pause();
-      if (sifirla) a.currentTime = 0;
+      sesDurdur("sure", sifirla);
     }
 
     function toggleMute() {
@@ -1103,10 +1156,13 @@
       ["btn-mute-start", "btn-mute-board", "btn-mute-q"].forEach(id => {
         document.getElementById(id).textContent = ikon;
       });
-      if (sessiz) sureSesiDurdur(false);
-      else if (aktifSoru && !aktifSoru.cevaplandi && !timerPaused && sureLimiti > 0) {
+      if (sessiz) {
+        Object.keys(ozelSesler).forEach(k => sesDurdur(k, false));
+      } else if (aktifSoru && !aktifSoru.cevaplandi && !timerPaused && sureLimiti > 0) {
         const a = ozelSesler.sure;
-        if (a && ozelSesDurum.sure !== "fail") a.play().catch(() => {});
+        if (a && ozelSesDurum.sure !== "fail" && !a.ended && a.currentTime > 0) {
+          a.play().catch(() => {});
+        }
       }
     }
 
@@ -1263,21 +1319,34 @@
       startBtn.disabled = true;
       startBtn.textContent = "Konular yükleniyor...";
       uyariGoster("");
+      uyariGoster("", "board-warn");
 
-      const sonuclar = await Promise.all(secilenItems.map(konuDosyasiYukle));
+      // Çakışmaları ve üzerine yazma hatalarını önlemek için sıralı yükle
+      const sonuclar = [];
+      for (const item of secilenItems) {
+        sonuclar.push(await konuDosyasiYukle(item));
+      }
+
       const hatali = sonuclar.filter(r => !r.ok);
       aktifKategoriler = sonuclar
         .filter(r => r.ok)
-        .map(r => window.OYUN_KONULARI[r.item.kod])
+        .map(r => konuHavuzu[r.item.kod])
         .filter(k => k && Array.isArray(k.sorular) && k.sorular.length > 0);
 
       startBtn.disabled = false;
       startBtn.textContent = eskiMetin;
 
-      if (hatali.length) {
-        uyariGoster(`⚠️ Yüklenemeyen konu(lar): ${hatali.map(h => `${h.item.ad} (${h.sebep})`).join(", ")}`);
+      const hataMetni = hatali.length
+        ? `⚠️ Yüklenemeyen konu(lar): ${hatali.map(h => `${h.item.ad} — ${h.sebep}`).join(" | ")}`
+        : "";
+
+      if (aktifKategoriler.length === 0) {
+        uyariGoster(hataMetni || "⚠️ Seçilen konularda oynanacak soru bulunamadı.");
+        return;
       }
-      if (aktifKategoriler.length === 0) return;
+      if (hataMetni) {
+        uyariGoster(hataMetni, "board-warn");
+      }
 
       unlockAudio();
       sesCal("baslangic");
@@ -1299,6 +1368,9 @@
 
     // ── Soru Ekranı & Akıllı Joker ──
     function soruAc(catIdx, qIdx) {
+      // Soru açıldığında başlangıç müziğini hemen durdur
+      sesDurdur("baslangic", true);
+
       const kat = aktifKategoriler[catIdx];
       const data = kat.sorular[qIdx];
       sesCal("tiklama");
@@ -1414,11 +1486,14 @@
       if (sureLimiti <= 0 || !aktifSoru || aktifSoru.cevaplandi) return;
       timerPaused = !timerPaused;
       const pill = document.getElementById("timer-pill");
-      if (timerPaused) { pill.classList.add("paused"); sureSesiDurdur(false); }
-      else {
+      if (timerPaused) {
+        pill.classList.add("paused");
+        sureSesiDurdur(false);
+      } else {
         pill.classList.remove("paused");
-        if (!sessiz && ozelSesler.sure && ozelSesDurum.sure !== "fail") {
-          ozelSesler.sure.play().catch(() => {});
+        const a = ozelSesler.sure;
+        if (!sessiz && a && ozelSesDurum.sure !== "fail" && !a.ended && a.currentTime > 0) {
+          a.play().catch(() => {});
         }
       }
     }
@@ -1564,6 +1639,7 @@
     }
 
     function sonucEkraniniAc() {
+      sesDurdur("baslangic", true);
       sesCal("kazanma");
       konfetiAt(130);
       const podium = document.getElementById("podium");
