@@ -1,5 +1,5 @@
 window.OYUN_AYARLARI = {
-  surum: "1.0", // Konu dosyalarını güncelleyince 2, 3... yap (önbelleği yeniler)
+  surum: "1.1", // Konu dosyalarını güncelleyince 2, 3... yap (önbelleği yeniler)
   baslik: "Kim Bilgili Olmak İster?",
   altBaslik: "Sınıf, ders ve konu seçerek yarışmayı başlat",
   varsayilanSure: 30,          // Saniye (0 = süresiz)
